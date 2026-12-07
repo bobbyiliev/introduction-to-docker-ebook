@@ -1,64 +1,50 @@
 # About the book
 
-* **This version was published on August 19 2024**
+* **This version was published in December 2026.**
 
-This is an introduction to Docker ebook that will help you learn the basics of Docker and how to start using containers for your SysOps, DevOps, and Dev projects. No matter if you are a DevOps/SysOps engineer, developer, or just a Linux enthusiast, you will most likely have to use Docker at some point in your career.
+This is a free, open-source introduction to Docker. You will learn how to package applications in containers, run them on your own computer and on servers, and use Docker in your daily work as a developer, system administrator or DevOps engineer.
 
-The guide is suitable for anyone working as a developer, system administrator, or a DevOps engineer and wants to learn the basics of Docker.
+The book starts with what containers are and how to install Docker. Then it covers containers, images and Dockerfiles, networking, volumes and Docker Compose, followed by security, building images with BuildKit, troubleshooting and CI/CD. The last chapters show the next steps: Kubernetes, Docker Swarm, and running AI models and tools with Docker.
+
+You do not need any experience with containers, but you should be comfortable running commands in a terminal. Every command in the book was run on Docker Engine 29 with Docker Compose v5, and the output you see is real.
 
 ## About the author
 
-My name is Bobby Iliev, and I have been working as a Linux DevOps Engineer since 2014. I am an avid Linux lover and supporter of the open-source movement philosophy. I am always doing that which I cannot do in order that I may learn how to do it, and I believe in sharing knowledge.
+My name is Bobby Iliev, and I have been working as a Linux DevOps Engineer since 2014. I am a Linux lover and a supporter of open source, and I believe in sharing knowledge.
 
-I think it's essential always to keep professional and surround yourself with good people, work hard, and be nice to everyone. You have to perform at a consistently higher level than others. That's the mark of a true professional.
-
-For more information, please visit my blog at [https://bobbyiliev.com](https://bobbyiliev.com), follow me on Twitter [@bobbyiliev_](https://twitter.com/bobbyiliev_) and [YouTube](https://www.youtube.com/channel/UCQWmdHTeAO0UvaNqve9udRw).
+For more information, visit my blog at [bobbyiliev.com](https://bobbyiliev.com), follow me on X [@bobbyiliev\_](https://x.com/bobbyiliev_) and subscribe to my [YouTube channel](https://www.youtube.com/channel/UCQWmdHTeAO0UvaNqve9udRw).
 
 ## Sponsors
 
-This book is made possible thanks to these fantastic companies!
+Thank you to the sponsors who support this book.
+
+### DevOps Daily
+
+[DevOps Daily](https://devops-daily.com/) has hands-on DevOps tutorials, interactive simulators, quizzes and exercises, and a weekly newsletter. It is a good next step after this book, with topics like Kubernetes, Terraform, Linux and CI/CD.
 
 ### Materialize
 
-The Streaming Database for Real-time Analytics.
-
-[Materialize](https://materialize.com/) is a reactive database that delivers incremental view updates. Materialize helps developers easily build with streaming data using standard SQL.
+[Materialize](https://materialize.com/) is a live data layer that you query with PostgreSQL-style SQL. It keeps the results of your views up to date as the data changes.
 
 ### DigitalOcean
 
-DigitalOcean is a cloud services platform delivering the simplicity developers love and businesses trust to run production applications at scale.
+DigitalOcean is a cloud platform for developers. If you need a Linux server to run Docker on, or a managed Kubernetes cluster, you can create one on DigitalOcean with this referral link:
 
-It provides highly available, secure, and scalable compute, storage, and networking solutions that help developers build great software faster.
-
-Founded in 2012 with offices in New York and Cambridge, MA, DigitalOcean offers transparent and affordable pricing, an elegant user interface, and one of the largest libraries of open source resources available.
-
-For more information, please visit [https://www.digitalocean.com](https://www.digitalocean.com) or follow [@digitalocean](https://twitter.com/digitalocean) on Twitter.
-
-If you are new to DigitalOcean, you can get a free $100 credit and spin up your own servers via this referral link here:
-
-[Free $200 Credit For DigitalOcean](https://m.do.co/c/2a9bba940f39)
+[Sign up for DigitalOcean](https://m.do.co/c/2a9bba940f39)
 
 ### DevDojo
 
-The DevDojo is a resource to learn all things web development and web design. Learn on your lunch break or wake up and enjoy a cup of coffee with us to learn something new.
-
-Join this developer community, and we can all learn together, build together, and grow together.
+The DevDojo is a place to learn web development and web design, with tutorials, courses and a community of developers.
 
 [Join DevDojo](https://devdojo.com?ref=bobbyiliev)
 
-For more information, please visit [https://www.devdojo.com](https://www.devdojo.com?ref=bobbyiliev) or follow [@thedevdojo](https://twitter.com/thedevdojo) on Twitter.
+## Ebook generation tools
 
-## Ebook PDF Generation Tool
+This ebook was generated by [Ibis Next](https://github.com/Hi-Folks/ibis-next), maintained by [Roberto Butti](https://github.com/roberto-butti) and originally developed by [Mohamed Said](https://github.com/themsaid). Ibis Next is a PHP tool that helps you write eBooks in Markdown, and it also creates the EPUB version.
 
-This ebook was generated by [Ibis](https://github.com/themsaid/ibis/) developed by [Mohamed Said](https://github.com/themsaid).
+## Book cover
 
-Ibis is a PHP tool that helps you write eBooks in markdown.
-
-## Book Cover
-
-The cover for this ebook was created with [Canva.com](https://www.canva.com/join/determined-cork-learn).
-
-If you ever need to create a graphic, poster, invitation, logo, presentation – or anything that looks good — give Canva a go.
+The cover was designed for the 2026 edition. Its source is in the `ebook/cover` folder of the repository.
 
 ## License
 
