@@ -1,197 +1,217 @@
-# Chapter 2: Installing Docker
+# Installing Docker
 
-Installing Docker is the first step in your journey with containerization. This chapter will guide you through the process of installing Docker on various operating systems, troubleshooting common issues, and verifying your installation.
+This chapter shows how to install Docker Engine on Linux and Docker Desktop on macOS, Windows and Linux, and how to check that the installation works.
 
-## Docker Editions
+## Which one to install
 
-Before we begin, it's important to understand the different Docker editions available:
+- On a **Linux server** or a Linux machine without a desktop, install **Docker Engine** from Docker's package repository.
+- On **macOS or Windows**, install **Docker Desktop**. It is the supported way to run Docker there.
+- On a **Linux desktop**, you can use either. Docker Engine is lighter. Docker Desktop gives you the same dashboard and tools as on macOS and Windows.
 
-1. **Docker Engine - Community**: Free, open-source Docker platform suitable for developers and small teams.
-2. **Docker Engine - Enterprise**: Designed for enterprise development and IT teams building, running, and operating business-critical applications at scale.
-3. **Docker Desktop**: An easy-to-install application for Mac or Windows environments that includes Docker Engine, Docker CLI client, Docker Compose, Docker Content Trust, Kubernetes, and Credential Helper.
+Install packages from Docker's own repository, not the `docker.io` or `podman-docker` packages from your distribution. Those are often older and can conflict with the official ones.
 
-For most users, Docker Engine - Community or Docker Desktop will be sufficient.
+## Docker Engine on Ubuntu and Debian
 
-## Installing Docker on Linux
+Docker supports the 64-bit versions of Ubuntu 26.04 LTS, 24.04 LTS and 22.04 LTS (plus the latest interim release) and current Debian releases. The steps below were tested on Ubuntu 26.04.
 
-Docker runs natively on Linux, making it the ideal platform for Docker containers. There are two main methods to install Docker on Linux: using the convenience script or manual installation for specific distributions.
+First remove any conflicting packages. `apt` may report that none of them are installed, which is fine:
 
-### Method 1: Using the Docker Installation Script (Recommended for Quick Setup)
+```bash
+sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc docker-buildx podman-docker containerd runc | cut -f1)
+```
 
-Docker provides a convenient script that automatically detects your Linux distribution and installs Docker for you. This method is quick and works across many Linux distributions:
+Then add Docker's signing key and repository:
 
-1. Run the following command to download and execute the Docker installation script:
-   ```
-   wget -qO- https://get.docker.com | sh
-   ```
+```bash
+# Add Docker's official GPG key
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-2. Once the installation is complete, start the Docker service:
-   ```
-   sudo systemctl start docker
-   ```
+# Add the repository to apt sources
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+```
 
-3. Enable Docker to start on boot:
-   ```
-   sudo systemctl enable docker
-   ```
+The `tee` command prints the file it wrote. On Ubuntu 26.04 the `Suites` line becomes `resolute`, and `Architectures` shows `amd64` or `arm64`. The key is stored in its own file and the repository is limited to that key with `Signed-By`. Older guides use the `apt-key` command. It no longer exists in Ubuntu 26.04 or Debian 13, so skip any guide that still shows it.
 
-This method is ideal for quick setups and testing environments. However, for production environments, you might want to consider the manual installation method for more control over the process.
+On **Debian**, use the same commands but replace `ubuntu` with `debian` in both URLs, and use `$VERSION_CODENAME` on the `Suites` line.
 
-### Method 2: Manual Installation for Specific Distributions
+Now install Docker Engine, the CLI, containerd and the Buildx and Compose plugins:
 
-For more control over the installation process or if you prefer to follow distribution-specific steps, you can manually install Docker. Here are instructions for popular Linux distributions:
+```bash
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
 
-Docker runs natively on Linux, making it the ideal platform for Docker containers. Here's how to install Docker on popular Linux distributions:
+Check the versions:
 
-### Ubuntu
+```bash
+docker --version
+docker compose version
+```
 
-1. Update your package index:
-   ```
-   sudo apt-get update
-   ```
+```text
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+```
 
-2. Install prerequisites:
-   ```
-   sudo apt-get install apt-transport-https ca-certificates curl software-properties-common
-   ```
+On a normal Ubuntu or Debian system the package starts the `docker` service right away and enables it on boot. Check it with `sudo systemctl status docker`, and start it with `sudo systemctl start docker` if it is not running.
 
-3. Add Docker's official GPG key:
-   ```
-   curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo apt-key add -
-   ```
+## Docker Engine on Fedora and RHEL
 
-4. Set up the stable repository:
-   ```
-   sudo add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable"
-   ```
+Fedora and Red Hat Enterprise Linux use `dnf`. On **Fedora**, add the repository and install the packages:
 
-5. Update the package index again:
-   ```
-   sudo apt-get update
-   ```
+```bash
+sudo dnf config-manager addrepo --from-repofile https://download.docker.com/linux/fedora/docker-ce.repo
+sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
 
-6. Install Docker:
-   ```
-   sudo apt-get install docker-ce docker-ce-cli containerd.io
-   ```
+When `dnf` asks you to accept the GPG key, check that the fingerprint is `060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35`.
 
-### CentOS
+On **RHEL 8, 9 and 10**, the repository command is a little different:
 
-1. Install required packages:
-   ```
-   sudo yum install -y yum-utils device-mapper-persistent-data lvm2
-   ```
+```bash
+sudo dnf -y install dnf-plugins-core
+sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
 
-2. Add Docker repository:
-   ```
-   sudo yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
-   ```
+On Fedora and RHEL the service does not start by itself. Start it and enable it on boot:
 
-3. Install Docker:
-   ```
-   sudo yum install docker-ce docker-ce-cli containerd.io
-   ```
+```bash
+sudo systemctl enable --now docker
+```
 
-4. Start and enable Docker:
-   ```
-   sudo systemctl start docker
-   sudo systemctl enable docker
-   ```
+For other distributions, see the list at [docs.docker.com/engine/install](https://docs.docker.com/engine/install/).
 
-### Other Linux Distributions
+## The convenience script (test machines only)
 
-For other Linux distributions, refer to the official Docker documentation: https://docs.docker.com/engine/install/
+Docker also provides a script at `get.docker.com` that detects your distribution, adds the repository and installs everything in one step. It is useful for throwaway VMs and test machines. Use `--dry-run` first to see what it will do:
 
-## Installing Docker on macOS
+```bash
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh --dry-run
+```
 
-For macOS, the easiest way to install Docker is by using Docker Desktop:
+```text
+# Executing docker install script, commit: 8ad27bd3ac871feabe62f1d926c4067800c1732f
+apt-get -qq update >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get -y -qq install ca-certificates curl >/dev/null
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL "https://download.docker.com/linux/ubuntu/gpg" -o /etc/apt/keyrings/docker.asc
+...
+DEBIAN_FRONTEND=noninteractive apt-get -y -qq install docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-ce-rootless-extras docker-buildx-plugin docker-model-plugin >/dev/null
+systemctl enable --now docker.service 2>/dev/null
+```
 
-1. Download Docker Desktop for Mac from the official Docker website: https://www.docker.com/products/docker-desktop
+Then run it without `--dry-run`:
 
-2. Double-click the downloaded `.dmg` file and drag the Docker icon to your Applications folder.
+```bash
+sudo sh get-docker.sh
+```
 
-3. Open Docker from your Applications folder.
+>{notice} Do not use the convenience script on production servers. It runs as root, installs the latest version without asking, does not let you pin versions, and is not designed to upgrade an existing installation. Always read a script from the internet before you run it.
 
-4. Follow the on-screen instructions to complete the installation.
+## Check the installation
 
-## Installing Docker on Windows
+Run the `hello-world` image. Docker downloads it, starts a container and prints a message:
 
-For Windows 10 Pro, Enterprise, or Education editions, you can install Docker Desktop:
+```bash
+sudo docker run hello-world
+```
 
-1. Download Docker Desktop for Windows from the official Docker website: https://www.docker.com/products/docker-desktop
+```text
+Unable to find image 'hello-world:latest' locally
+latest: Pulling from library/hello-world
+58dee6a49ef1: Pulling fs layer
+58dee6a49ef1: Download complete
+58dee6a49ef1: Pull complete
+c3bdf82c34d1: Download complete
+Digest: sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa
+Status: Downloaded newer image for hello-world:latest
 
-2. Double-click the installer to run it.
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+...
+```
 
-3. Follow the installation wizard to complete the installation.
+## Run Docker without sudo
 
-4. Once installed, Docker Desktop will start automatically.
+The Docker daemon listens on the Unix socket `/var/run/docker.sock`, which only `root` and members of the `docker` group can use. A normal user gets this error:
 
-For Windows 10 Home or older versions of Windows, you can use Docker Toolbox, which uses Oracle VirtualBox to run Docker:
+```bash
+docker ps
+```
 
-1. Download Docker Toolbox from: https://github.com/docker/toolbox/releases
+```text
+permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+```
 
-2. Run the installer and follow the installation wizard.
+The packages create the `docker` group for you. Add your user to it:
 
-3. Once installed, use the Docker Quickstart Terminal to interact with Docker.
+```bash
+sudo usermod -aG docker $USER
+```
 
-## Post-Installation Steps
+Log out and back in (or run `newgrp docker` in the current shell) so the new group takes effect. After that, `docker run hello-world` works without `sudo`.
 
-After installing Docker, there are a few steps you should take:
+>{notice} Membership in the `docker` group is the same as root access. Anyone in the group can start a container that mounts the host's file system and read or change any file on it.
 
-1. Verify the installation:
-   ```
-   docker version
-   docker run hello-world
-   ```
+For example, a normal user in the `docker` group can read `/etc/shadow`, which holds the password hashes and is readable only by root:
 
-2. Configure Docker to start on boot (Linux only):
-   ```
-   sudo systemctl enable docker
-   ```
+```bash
+docker run --rm -v /etc:/host-etc alpine:3 head -2 /host-etc/shadow
+```
 
-3. Add your user to the docker group to run Docker commands without sudo (Linux only):
-   ```
-   sudo usermod -aG docker $USER
-   ```
-   Note: You'll need to log out and back in for this change to take effect.
+```text
+root:*:20780:0:99999:7:::
+daemon:*:20780:0:99999:7:::
+```
 
-## Docker Desktop vs Docker Engine
+Only add users you would also trust with `sudo`. If you need to run Docker without root rights, use rootless mode, which the Security chapter explains.
 
-It's important to understand the difference between Docker Desktop and Docker Engine:
+## Docker Desktop
 
-- **Docker Desktop** is a user-friendly application that includes Docker Engine, Docker CLI client, Docker Compose, Docker Content Trust, Kubernetes, and Credential Helper. It's designed for easy installation and use on Mac and Windows.
+Docker Desktop installs everything in one package: Docker Engine (in a small Linux VM), the CLI, Compose, Buildx, a single-node Kubernetes cluster, Docker Scout, and Docker's AI tools such as Docker Model Runner, the MCP Toolkit and the Gordon assistant. It also has a dashboard to see your containers, images and volumes.
 
-- **Docker Engine** is the core Docker runtime available for Linux systems. It doesn't come with the additional tools included in Docker Desktop but can be installed alongside them separately.
+Download it from the install pages on docs.docker.com, run the installer and start the app. The `docker` command then works in your terminal.
 
-## Troubleshooting Common Installation Issues
+- **macOS** ([install guide](https://docs.docker.com/desktop/setup/install/mac-install/)): the current or one of the two previous major macOS versions, on Apple silicon or Intel, with at least 4 GB of RAM. Open the `.dmg` file and drag Docker to Applications.
+- **Windows** ([install guide](https://docs.docker.com/desktop/setup/install/windows-install/)): 64-bit Windows 10 22H2 or Windows 11 23H2 or later, with hardware virtualization turned on in the BIOS or UEFI and 8 GB of RAM. Docker Desktop uses the WSL 2 backend by default, so install WSL 2 first (`wsl --install` in an administrator terminal). Your containers then run in a Linux VM managed by WSL.
+- **Linux** ([install guide](https://docs.docker.com/desktop/setup/install/linux/)): a 64-bit Ubuntu, Debian, Fedora or RHEL with KVM virtualization support, systemd, a GNOME, KDE or MATE desktop and at least 4 GB of RAM. Docker Desktop runs its own VM, separate from any Docker Engine you installed before.
 
-1. **Permission denied**: 
-   If you encounter "permission denied" errors, ensure you've added your user to the docker group or are using sudo.
-
-2. **Docker daemon not running**: 
-   On Linux, try starting the Docker service: `sudo systemctl start docker`
-
-3. **Conflict with VirtualBox (Windows)**: 
-   Ensure Hyper-V is enabled for Docker Desktop, or use Docker Toolbox if you need to keep using VirtualBox.
-
-4. **Insufficient system resources**: 
-   Docker Desktop requires at least 4GB of RAM. Increase your system's or virtual machine's allocated RAM if needed.
+**Licensing**: Docker Desktop is free for personal use, education, non-commercial open source projects and small businesses (fewer than 250 employees and less than 10 million US dollars in yearly revenue). Larger companies and government entities need a paid subscription (Pro, Team or Business). Docker Engine on Linux stays free and open source. Terms can change, so check the current [Docker Desktop license agreement](https://docs.docker.com/subscription/desktop-license/) before you use Desktop at work.
 
 ## Updating Docker
 
-To update Docker:
+- **Docker Engine**: update it with your package manager, together with the rest of the system. For example `sudo apt update && sudo apt upgrade` on Ubuntu or `sudo dnf upgrade` on Fedora.
+- **Docker Desktop**: it checks for updates and shows a notice in the Docker menu and the dashboard. You can control this in **Settings > Software updates**.
 
-- On Linux, use your package manager (e.g., `apt-get upgrade docker-ce` on Ubuntu)
-- On Mac and Windows, Docker Desktop will notify you of updates automatically
+Running containers stop while the engine restarts during an update. Read the [release notes](https://docs.docker.com/engine/release-notes/) before you update a server.
 
 ## Uninstalling Docker
 
-If you need to uninstall Docker:
+On Ubuntu and Debian, remove the packages:
 
-- On Linux, use your package manager (e.g., `sudo apt-get purge docker-ce docker-ce-cli containerd.io` on Ubuntu)
-- On Mac, remove Docker Desktop from the Applications folder
-- On Windows, uninstall Docker Desktop from the Control Panel
+```bash
+sudo apt purge docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras
+```
 
-## Conclusion
+This keeps your images, containers and volumes. To delete them too, remove the data directories. This cannot be undone:
 
-Installing Docker is generally a straightforward process, but it can vary depending on your operating system. Always refer to the official Docker documentation for the most up-to-date installation instructions for your specific system. With Docker successfully installed, you're now ready to start exploring the world of containerization!
+```bash
+sudo rm -rf /var/lib/docker /var/lib/containerd
+```
+
+On Fedora and RHEL, use `sudo dnf remove` with the same package names. To remove Docker Desktop, open the dashboard, select the **Troubleshoot** icon in the top-right corner and then **Uninstall**. See the [Docker Desktop uninstall guide](https://docs.docker.com/desktop/uninstall/) for the files it leaves behind.
+
+With Docker installed and `hello-world` working, you are ready to run real containers in the next chapter.
