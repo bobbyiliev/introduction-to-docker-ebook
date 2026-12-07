@@ -27,6 +27,13 @@ return [
     ],
 
     /**
+     * Heading levels in the table of contents and PDF bookmarks.
+     */
+    'toc_levels' => [
+        'H1' => 0,
+    ],
+
+    /**
      * The list of fonts to be used in the different themes.
      */
     'fonts' => [
