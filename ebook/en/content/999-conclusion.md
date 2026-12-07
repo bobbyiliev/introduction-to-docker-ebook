@@ -1,24 +1,24 @@
-# Conclusion
+# Wrap Up
 
-Congratulations! You have just completed the Docker basics eBook! I hope that it was helpful and you've managed to learn some cool new things about Docker!
+You have reached the end of this book. You now know how to run containers, build images with a Dockerfile, connect containers with networks, keep data in volumes, and describe a whole application in a Compose file. You also learned how to make containers more secure, build images faster, find out why a container fails, build images in CI, and where Kubernetes, Docker Swarm and Docker's AI tools fit in.
 
-If you found this helpful, be sure to star the project on [GitHub](https://github.com/bobbyiliev/introduction-to-docker-ebook)!
+## Next steps
 
-If you have any suggestions for improvements, make sure to contribute pull requests or open issues.
+* **Containerize something you use.** Pick a small project of your own, write a Dockerfile and a `compose.yaml` for it, and run it the way this book showed. Real projects teach more than any book.
+* **Read the official docs.** The [Docker documentation](https://docs.docker.com/) is the full reference for every command and file format in this book.
+* **Practice DevOps skills.** [DevOps Daily](https://devops-daily.com/) has hands-on tutorials, exercises and quizzes on Linux, Docker, Kubernetes, Terraform and CI/CD.
 
-In this introduction to Docker eBook, we just covered the basics, but you still have enough under your belt to start working with Docker containers and images!
+## Contribute
 
-As a next step make sure to spin up a few servers, install Docker and play around with all of the commands that you've learnt from this eBook!
+This book is open source. If it helped you, star the project on [GitHub](https://github.com/bobbyiliev/introduction-to-docker-ebook). If you find a mistake or have an idea for a better example, open an issue or a pull request.
 
-In case that this eBook inspired you to contribute to some fantastic open-source project, make sure to tweet about it and tag [@bobbyiliev_](https://twitter.com) so that we could check it out!
-
-Congrats again on completing this eBook!
+If you build something with Docker that you are proud of, share it on X and tag [@bobbyiliev_](https://x.com/bobbyiliev_).
 
 ## Other eBooks
 
-Some other eBooks that you might find helpful are:
+* [101 Linux Commands](https://github.com/bobbyiliev/101-linux-commands)
+* [Introduction to Git and GitHub](https://github.com/bobbyiliev/introduction-to-git-and-github-ebook)
+* [Introduction to Bash Scripting](https://github.com/bobbyiliev/introduction-to-bash-scripting)
+* [Introduction to SQL](https://github.com/bobbyiliev/introduction-to-sql)
 
-- [Introduction to Git and GitHub](https://github.com/bobbyiliev/introduction-to-git-and-github-ebook)
-- [Introduction to Bash Scripting](https://github.com/bobbyiliev/introduction-to-bash-scripting)
-- [Introduction to SQL](https://github.com/bobbyiliev/introduction-to-sql)
-- [Introduction to Linux](https://leanpub.com/introduction-to-linux)
+Thank you for reading, and good luck with your containers.
