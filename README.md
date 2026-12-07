@@ -2,10 +2,10 @@
 
 <div align="center">
     <p>
-        <a name="stars"><img src="https://img.shields.io/github/stars/bobbyiliev/introduction-to-docker?style=for-the-badge"></a>
-        <a name="forks"><img src="https://img.shields.io/github/forks/bobbyiliev/introduction-to-docker?logoColor=green&style=for-the-badge"></a>
-        <a name="contributions"><img src="https://img.shields.io/github/contributors/bobbyiliev/introduction-to-docker?logoColor=green&style=for-the-badge"></a>
-        <a name="license"><img src="https://img.shields.io/github/license/bobbyiliev/introduction-to-docker?style=for-the-badge"></a>
+        <a name="stars"><img src="https://img.shields.io/github/stars/bobbyiliev/introduction-to-docker-ebook?style=for-the-badge"></a>
+        <a name="forks"><img src="https://img.shields.io/github/forks/bobbyiliev/introduction-to-docker-ebook?logoColor=green&style=for-the-badge"></a>
+        <a name="contributions"><img src="https://img.shields.io/github/contributors/bobbyiliev/introduction-to-docker-ebook?logoColor=green&style=for-the-badge"></a>
+        <a name="license"><img src="https://img.shields.io/github/license/bobbyiliev/introduction-to-docker-ebook?style=for-the-badge"></a>
     </p>
 </div>
 
@@ -19,11 +19,11 @@ The book is for developers, system administrators, DevOps engineers and students
 
 ## Download
 
-- **PDF**: [light theme](https://github.com/bobbyiliev/introduction-to-docker/raw/main/ebook/en/export/introduction-to-docker-light.pdf) or [dark theme](https://github.com/bobbyiliev/introduction-to-docker/raw/main/ebook/en/export/introduction-to-docker-dark.pdf)
-- **EPUB** for e-readers: [introduction-to-docker.epub](https://github.com/bobbyiliev/introduction-to-docker/raw/main/ebook/en/export/introduction-to-docker.epub)
+- **PDF**: [light theme](https://github.com/bobbyiliev/introduction-to-docker-ebook/raw/main/ebook/en/export/introduction-to-docker-light.pdf) or [dark theme](https://github.com/bobbyiliev/introduction-to-docker-ebook/raw/main/ebook/en/export/introduction-to-docker-dark.pdf)
+- **EPUB** for e-readers: [introduction-to-docker.epub](https://github.com/bobbyiliev/introduction-to-docker-ebook/raw/main/ebook/en/export/introduction-to-docker.epub)
 - **Website**: [docker.bobby.sh](https://docker.bobby.sh)
 
-Released versions are on the [releases page](https://github.com/bobbyiliev/introduction-to-docker/releases).
+Released versions are on the [releases page](https://github.com/bobbyiliev/introduction-to-docker-ebook/releases).
 
 ## Chapters
 
@@ -90,7 +90,7 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you op
 
 ## Star history
 
-[![Star History Chart](https://api.star-history.com/svg?repos=bobbyiliev/introduction-to-docker&type=date&legend=top-left)](https://www.star-history.com/#bobbyiliev/introduction-to-docker&type=date&legend=top-left)
+[![Star History Chart](https://api.star-history.com/svg?repos=bobbyiliev/introduction-to-docker-ebook&type=date&legend=top-left)](https://www.star-history.com/#bobbyiliev/introduction-to-docker-ebook&type=date&legend=top-left)
 
 ## License
 
