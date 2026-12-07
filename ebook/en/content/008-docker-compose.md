@@ -1,317 +1,239 @@
-# Chapter 8: Docker Compose
+# Docker Compose
 
-Docker Compose is a powerful tool for defining and running multi-container Docker applications. With Compose, you use a YAML file to configure your application's services, networks, and volumes. Then, with a single command, you create and start all the services from your configuration.
+A real application often needs several containers: a web app, a database, a cache, maybe a proxy in front. Starting each one with a long `docker run` command is slow and easy to get wrong. Docker Compose describes all of them in one file, `compose.yaml`, and starts them with one command. Compose is part of Docker as `docker compose`. The old `docker-compose` program with a dash is gone.
 
-> **Note**: Docker Compose is now integrated into Docker CLI. The new command is `docker compose` instead of `docker-compose`. We'll use the new command throughout this chapter.
+## The example application
 
-## Key Benefits of Docker Compose
+This chapter uses one small project from start to end. Requests go through an nginx proxy (`proxy`) to a Python web app (`web`), which counts visits in Redis (`redis`) and asks PostgreSQL (`db`) for its version.
 
-1. **Simplicity**: Define your entire application stack in a single file.
-2. **Reproducibility**: Easily share and version control your application configuration.
-3. **Scalability**: Simple commands to scale services up or down.
-4. **Environment Consistency**: Ensure development, staging, and production environments are identical.
-5. **Workflow Improvement**: Compose can be used throughout the development cycle for testing, staging, and production.
+Create a folder called `myapp`. Save the app as `app.py`:
 
-## The docker-compose.yml File
+```python
+import os
+import socket
+import psycopg
+import redis
+from flask import Flask
 
-The `docker-compose.yml` file is the core of Docker Compose. It defines all the components and configurations of your application. Here's a basic example:
+app = Flask(__name__)
+cache = redis.Redis(host="redis", port=6379)
+
+@app.get("/")
+def index():
+    visits = cache.incr("visits")
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        version = conn.execute("SHOW server_version").fetchone()[0]
+    return f"Hello from {socket.gethostname()}. Visit {visits}. PostgreSQL {version}.\n"
+```
+
+Save its dependencies as `requirements.txt`:
+
+```text
+flask==3.1.3
+psycopg[binary]==3.3.9
+redis==8.2.0
+```
+
+Save this as `Dockerfile`. It uses the Flask development server, which is fine for this chapter:
+
+```dockerfile
+FROM python:3.15-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8000
+CMD ["flask", "--app", "app", "run", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+Save the proxy configuration as `proxy/default.conf`:
+
+```nginx
+server {
+    listen 80;
+    location / { proxy_pass http://web:8000; }
+}
+```
+
+Save the database password as `.env`. Keep this file out of the image and out of Git by adding the line `.env` to both `.dockerignore` and `.gitignore`:
+
+```ini
+POSTGRES_PASSWORD=change-me
+```
+
+## The compose.yaml file
+
+Save this as `compose.yaml`:
 
 ```yaml
-version: '3.8'
 services:
+  proxy:
+    image: nginx:1.30-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [web]
+
   web:
     build: .
-    ports:
-      - "5000:5000"
-    volumes:
-      - .:/code
+    init: true
     environment:
-      FLASK_ENV: development
-  redis:
-    image: "redis:alpine"
-```
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./app.py
+          target: /app/app.py
+        - action: rebuild
+          path: ./requirements.txt
 
-Let's break down this example:
-
-- `version`: Specifies the Compose file format version.
-- `services`: Defines the containers that make up your app.
-- `web`: A service based on an image built from the Dockerfile in the current directory.
-- `redis`: A service using the public Redis image.
-
-## Key Concepts in Docker Compose
-
-1. **Services**: Containers that make up your application.
-2. **Networks**: How your services communicate with each other.
-3. **Volumes**: Where your services store and access data.
-
-## Basic Docker Compose Commands
-
-- `docker compose up`: Create and start containers
-  ```bash
-  docker compose up -d  # Run in detached mode
-  ```
-
-- `docker compose down`: Stop and remove containers, networks, images, and volumes
-  ```bash
-  docker compose down --volumes  # Also remove volumes
-  ```
-
-- `docker compose ps`: List containers
-- `docker compose logs`: View output from containers
-  ```bash
-  docker compose logs -f web  # Follow logs for the web service
-  ```
-
-## Advanced Docker Compose Features
-
-### 1. Environment Variables
-
-You can use .env files or set them directly in the compose file:
-
-```yaml
-version: '3.8'
-services:
-  web:
-    image: "webapp:${TAG}"
-    environment:
-      - DEBUG=1
-```
-
-### 2. Extending Services
-
-Use `extends` to share common configurations:
-
-```yaml
-version: '3.8'
-services:
-  web:
-    extends:
-      file: common-services.yml
-      service: webapp
-```
-
-### 3. Healthchecks
-
-Ensure services are ready before starting dependent services:
-
-```yaml
-version: '3.8'
-services:
-  web:
-    image: "webapp:latest"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost"]
-      interval: 1m30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-```
-
-
-## Practical Examples
-
-### Example 1: WordPress with MySQL
-
-```yaml
-version: '3.8'
-services:
   db:
-    image: mysql:5.7
+    image: postgres:19
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - db_data:/var/lib/mysql
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: somewordpress
-      MYSQL_DATABASE: wordpress
-      MYSQL_USER: wordpress
-      MYSQL_PASSWORD: wordpress
-
-  wordpress:
-    depends_on:
-      - db
-    image: wordpress:latest
-    ports:
-      - "8000:80"
-    restart: always
-    environment:
-      WORDPRESS_DB_HOST: db:3306
-      WORDPRESS_DB_USER: wordpress
-      WORDPRESS_DB_PASSWORD: wordpress
-      WORDPRESS_DB_NAME: wordpress
-
-volumes:
-  db_data: {}
-```
-
-Let's break this down in detail:
-
-1. **Version**:
-   `version: '3.8'` specifies the version of the Compose file format. Version 3.8 is compatible with Docker Engine 19.03.0+.
-
-2. **Services**:
-   We define two services: `db` and `wordpress`.
-
-   a. **db service**:
-   - `image: mysql:5.7`: Uses the official MySQL 5.7 image.
-   - `volumes`: Creates a named volume `db_data` and mounts it to `/var/lib/mysql` in the container. This ensures that the database data persists even if the container is removed.
-   - `restart: always`: Ensures that the container always restarts if it stops.
-   - `environment`: Sets up the MySQL environment variables:
-     - `MYSQL_ROOT_PASSWORD`: Sets the root password for MySQL.
-     - `MYSQL_DATABASE`: Creates a database named "wordpress".
-     - `MYSQL_USER` and `MYSQL_PASSWORD`: Creates a new user with the specified password.
-
-   b. **wordpress service**:
-   - `depends_on`: Ensures that the `db` service is started before the `wordpress` service.
-   - `image: wordpress:latest`: Uses the latest official WordPress image.
-   - `ports`: Maps port 8000 on the host to port 80 in the container, where WordPress runs.
-   - `restart: always`: Ensures the container always restarts if it stops.
-   - `environment`: Sets up WordPress environment variables:
-     - `WORDPRESS_DB_HOST`: Specifies the database host. Note the use of `db:3306`, where `db` is the service name of our MySQL container.
-     - `WORDPRESS_DB_USER`, `WORDPRESS_DB_PASSWORD`, `WORDPRESS_DB_NAME`: These match the MySQL settings we defined in the `db` service.
-
-3. **Volumes**:
-   `db_data: {}`: This creates a named volume that Docker manages. It's used to persist the MySQL data.
-
-To run this setup:
-
-1. Save the above YAML in a file named `docker-compose.yml`.
-2. In the same directory, run `docker compose up -d`.
-3. Once the containers are running, you can access WordPress by navigating to `http://localhost:8000` in your web browser.
-
-This setup provides a complete WordPress environment with a MySQL database, all configured and ready to use. The use of environment variables and volumes ensures that the setup is both flexible and persistent.
-
-### Example 2: Flask App with Redis and Nginx
-
-```yaml
-version: '3.8'
-services:
-  flask:
-    build: ./flask
-    environment:
-      - FLASK_ENV=development
-    volumes:
-      - ./flask:/code
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
 
   redis:
-    image: "redis:alpine"
+    image: redis:8
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
 
-  nginx:
-    image: "nginx:alpine"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+  adminer:
+    image: adminer:5
+    profiles: [tools]
     ports:
-      - "80:80"
-    depends_on:
-      - flask
-
-networks:
-  frontend:
-  backend:
+      - "127.0.0.1:8081:8080"
 
 volumes:
-  db-data:
+  pgdata:
 ```
 
-Let's break this down:
+The file has no `version:` line. Compose ignores that key, and guides that still use it are out of date. The rest means:
 
-1. **Version**: 
-   As before, we're using version 3.8 of the Compose file format.
+- **`services`**: each entry becomes one or more containers. The service name is also the host name other services use to reach it.
+- **`image` or `build`**: `proxy`, `db` and `redis` use ready-made images. `web` has `build: .`, so Compose builds it from the `Dockerfile` in this folder.
+- **`ports`**: works like `-p`. Only `proxy` publishes a port. The other services are reachable only inside the project.
+- **`environment`**: sets variables in the container. Compose fills in `${POSTGRES_PASSWORD}` from `.env`. To pass a whole file to a container, use `env_file: .env`.
+- **`init: true`**: runs a small init process, so the app stops at once instead of after a 10 second timeout.
+- **`volumes`**: the top-level section declares the named volume `pgdata` (created as `myapp_pgdata`) and `db` mounts it. `proxy` bind mounts its config file read-only.
 
-2. **Services**:
-   We define three services: `flask`, `redis`, and `nginx`.
+Compose also creates a network for the project, `myapp_default`, and attaches every service to it. That is why `app.py` reaches `redis` and the proxy reaches `web` by name, as in the networking chapter. You can declare your own networks under a top-level `networks:` key, for example to keep the proxy away from the database.
 
-   a. **flask service**:
-   - `build: ./flask`: This tells Docker to build an image using the Dockerfile in the `./flask` directory.
-   - `environment`: Sets `FLASK_ENV=development`, which enables debug mode in Flask.
-   - `volumes`: Mounts the local `./flask` directory to `/code` in the container. This is useful for development as it allows you to make changes to your code without rebuilding the container.
+`depends_on` sets the start order. With a plain list, as in `proxy`, Compose only waits until `web` has started. A started database may not accept connections yet, so `web` uses `condition: service_healthy`: Compose waits until the `healthcheck` of `db` and `redis` passes (`pg_isready` and `redis-cli ping`) before it starts `web`.
 
-   b. **redis service**:
-   - `image: "redis:alpine"`: Uses the official Redis image based on Alpine Linux, which is lightweight.
+## Running the application
 
-   c. **nginx service**:
-   - `image: "nginx:alpine"`: Uses the official Nginx image based on Alpine Linux.
-   - `volumes`: Mounts a local `nginx.conf` file to `/etc/nginx/nginx.conf` in the container. The `:ro` flag makes it read-only.
-   - `ports`: Maps port 80 on the host to port 80 in the container.
-   - `depends_on`: Ensures that the `flask` service is started before Nginx.
+Start everything in the background from the `myapp` folder:
 
-3. **Networks**:
-   We define two networks: `frontend` and `backend`. This allows us to isolate our services. For example, we could put Nginx and Flask on the frontend network, and Flask and Redis on the backend network.
+```bash
+docker compose up -d
+```
 
-4. **Volumes**:
-   `db-data`: This creates a named volume. Although it's not used in this configuration, it's available if we need persistent storage, perhaps for a database service we might add later.
+```text
+...
+[+] up 7/7
+ ✔ Image myapp-web         Built                                            4.9s
+ ✔ Network myapp_default   Created                                          0.0s
+ ✔ Volume myapp_pgdata     Created                                          0.0s
+ ✔ Container myapp-redis-1 Healthy                                          6.3s
+ ✔ Container myapp-db-1    Healthy                                          6.2s
+ ✔ Container myapp-web-1   Started                                          6.2s
+ ✔ Container myapp-proxy-1 Started                                          6.0s
+```
 
-To use this setup:
+Compose built the `web` image, created the network and the volume, waited for `db` and `redis` to be healthy, and then started `web` and `proxy`. The project name `myapp` comes from the folder name. Without `-d`, Compose stays in the foreground and prints the logs until you press `Ctrl+C`.
 
-1. You need a Flask application in a directory named `flask`, with a Dockerfile to build it.
-2. You need an `nginx.conf` file in the same directory as your `docker-compose.yml`.
-3. Run `docker compose up -d` to start the services.
+```bash
+docker compose ps
+```
 
-This configuration sets up a Flask application server, with Redis available for caching or as a message broker, and Nginx as a reverse proxy. The Flask code is mounted as a volume, allowing for easy development. Nginx handles incoming requests and forwards them to the Flask application.
+```text
+NAME            IMAGE               COMMAND                  SERVICE   CREATED         STATUS                   PORTS
+myapp-db-1      postgres:19         "docker-entrypoint.s…"   db        7 seconds ago   Up 6 seconds (healthy)   5432/tcp
+myapp-proxy-1   nginx:1.30-alpine   "/docker-entrypoint.…"   proxy     6 seconds ago   Up Less than a second    0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+myapp-redis-1   redis:8             "docker-entrypoint.s…"   redis     7 seconds ago   Up 5 seconds (healthy)   6379/tcp
+myapp-web-1     myapp-web           "flask --app app run…"   web       6 seconds ago   Up Less than a second    8000/tcp
+```
 
-The use of Alpine-based images for Redis and Nginx helps to keep the overall image size small, which is beneficial for deployment and scaling.
+```bash
+curl http://localhost:8080
+```
 
-This setup is particularly useful for developing and testing a Flask application in an environment that closely mimics production, with a proper web server (Nginx) in front of the application server (Flask) and a caching/messaging system (Redis) available.
+```text
+Hello from 50f03075c77b. Visit 1. PostgreSQL 19.0 (Debian 19.0-2.pgdg13+1).
+```
 
-## Best Practices for Docker Compose
+A `502 Bad Gateway` in the first second means Flask is not listening yet. Try again.
 
-1. Use version control for your docker-compose.yml file.
-2. Keep development, staging, and production environments as similar as possible.
-3. Use build arguments and environment variables for flexibility.
-4. Leverage healthchecks to ensure service dependencies are met.
-5. Use `.env` files for environment-specific variables.
-6. Optimize your images to keep them small and efficient.
-7. Use docker-compose.override.yml for local development settings.
+`docker compose logs` shows the output of all services. `docker compose logs -f web` follows the log of one service, with each line marked by the container name, such as `web-1  |`. `docker compose exec` runs a command in a running service:
 
-## Scaling Services
+```bash
+docker compose exec redis redis-cli get visits
+```
 
-Docker Compose can scale services with a single command:
+```text
+2
+```
+
+`docker compose config` prints the final configuration with the values from `.env` filled in, such as `DATABASE_URL: postgresql://postgres:change-me@db:5432/postgres`. Use it when a setting does not end up where you expect.
+
+## Developing with docker compose watch
+
+The `develop.watch` block of `web` tells Compose what to do when files change. `sync+restart` copies `app.py` into the running container and restarts it. `rebuild` builds a new image and replaces the container when `requirements.txt` changes. `sync` only copies files, for apps that reload code on their own. Start watching in a second terminal:
+
+```bash
+docker compose watch
+```
+
+Change `Hello from` to `Hi from` in `app.py` and save. Compose reacts:
+
+```text
+...
+Watch enabled
+Syncing service "web" after 1 changes were detected
+ Container myapp-web-1 Restarting
+ Container myapp-web-1 Started
+service(s) ["web"] restarted
+```
+
+The next request answers with `Hi from`. Press `Ctrl+C` to stop watching.
+
+## Profiles
+
+A service with `profiles` only starts when you turn on its profile. The `adminer` service, a small web tool for the database, belongs to the `tools` profile. A plain `docker compose up -d` skips it. This command starts it too, on `http://127.0.0.1:8081`:
+
+```bash
+docker compose --profile tools up -d
+```
+
+Use profiles for debug tools, test runners and other services you need only sometimes. Stop them with `docker compose --profile tools down`, because a plain `down` leaves them running.
+
+## Scaling a service
+
+`--scale` runs several containers of one service. This works for `web` because it does not publish a host port. Only one container can own port 8080, which is one reason to put a proxy in front:
 
 ```bash
 docker compose up -d --scale web=3
+docker compose restart proxy
 ```
 
-This command would start 3 instances of the `web` service.
+`docker compose ps` now lists `myapp-web-1`, `myapp-web-2` and `myapp-web-3`. The name `web` resolves to three addresses, and nginx spreads requests over them. nginx looks up the name only when it starts, so restart the proxy after scaling. The host name in the response shows which container answered. Compose scaling stays on one machine. For more, see the Swarm and Kubernetes chapters.
 
-## Networking in Docker Compose
+## Updating and stopping
 
-By default, Compose sets up a single network for your app. Each container for a service joins the default network and is both reachable by other containers on that network, and discoverable by them at a hostname identical to the container name.
+`docker compose pull` downloads newer versions of the images, and `docker compose build` rebuilds the services that have a `build` section. Run `docker compose up -d` afterwards, and Compose replaces only the containers whose image or configuration changed.
 
-You can also specify custom networks:
+`docker compose down` stops and removes the containers and the `myapp_default` network. The `myapp_pgdata` volume stays, so the database keeps its data for the next `up`. `docker compose down -v` also removes the named volumes of the project. Use it when you want a clean start, and never on a database whose data you need.
 
-```yaml
-version: '3.8'
-services:
-  web:
-    networks:
-      - frontend
-      - backend
-  db:
-    networks:
-      - backend
-
-networks:
-  frontend:
-  backend:
-```
-
-## Volumes in Docker Compose
-
-Compose also lets you create named volumes that can be reused across multiple services:
-
-```yaml
-version: '3.8'
-services:
-  db:
-    image: postgres
-    volumes:
-      - data:/var/lib/postgresql/data
-
-volumes:
-  data:
-```
-
-## Conclusion
-
-Docker Compose simplifies the process of managing multi-container applications, making it an essential tool for developers working with Docker. By mastering Docker Compose, you can streamline your development workflow, ensure consistency across different environments, and easily manage complex applications with multiple interconnected services.
-
-Remember to always use the latest `docker compose` command instead of the older `docker-compose`, as it's now integrated directly into Docker CLI and offers improved functionality and performance.
+The [Compose file reference](https://docs.docker.com/reference/compose-file/) lists every key, and the [Compose Watch](https://docs.docker.com/compose/how-tos/file-watch/) page covers the watch actions in detail. The next chapter looks at how to keep your containers secure.

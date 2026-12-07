@@ -1,212 +1,239 @@
-# Chapter 6: Docker Networking
+# Networking
 
-Docker networking allows containers to communicate with each other and with the outside world. It's a crucial aspect of Docker that enables the creation of complex, multi-container applications and microservices architectures.
+Most applications are more than one container: a web app talks to a database, a worker talks to a queue. This chapter shows how containers find and reach each other, how you open them to the outside world, and how to find out why a connection fails.
 
-## Docker Network Drivers
+## The networks Docker creates for you
 
-Docker uses a pluggable architecture for networking, offering several built-in network drivers:
-
-1. **Bridge**: The default network driver. It's suitable for standalone containers that need to communicate.
-2. **Host**: Removes network isolation between the container and the Docker host.
-3. **Overlay**: Enables communication between containers across multiple Docker daemon hosts.
-4. **MacVLAN**: Assigns a MAC address to a container, making it appear as a physical device on the network.
-5. **None**: Disables all networking for a container.
-6. **Network plugins**: Allow you to use third-party network drivers.
-
-## Working with Docker Networks
-
-### Listing Networks
-
-To list all networks:
+A fresh Docker installation has three networks:
 
 ```bash
 docker network ls
 ```
 
-This command shows the network ID, name, driver, and scope for each network.
-
-### Inspecting Networks
-
-To get detailed information about a network:
-
-```bash
-docker network inspect <network_name>
+```text
+NETWORK ID     NAME      DRIVER    SCOPE
+c6bbf4dfbb17   bridge    bridge    local
+9df805851b06   host      host      local
+3ab62354d69c   none      null      local
 ```
 
-This provides information such as the network's subnet, gateway, connected containers, and configuration options.
+Each network uses a driver. The driver decides how the network works:
 
-### Creating a Network
+- `bridge`: a private network on the host. Containers get their own IP address and reach the outside through the host. This is the default.
+- `host`: the container uses the host's network directly, with no isolation.
+- `none`: the container has no network at all, only a loopback interface.
 
-To create a new network:
+## The default bridge and its limit
 
-```bash
-docker network create --driver <driver> <network_name>
-```
-
-Example:
+If you start a container without `--network`, Docker puts it on the network called `bridge`. Start two containers there and try to reach one from the other by name:
 
 ```bash
-docker network create --driver bridge my_custom_network
+docker run -d --name web1 nginx:1.30-alpine
+docker run -d --name web2 nginx:1.30-alpine
+docker exec web2 ping -c 1 web1
 ```
 
-You can specify additional options like subnet, gateway, IP range, etc.:
+```text
+ping: bad address 'web1'
+```
+
+Containers on the default bridge can only reach each other by IP address, and those addresses change when containers are recreated. Docker keeps this behavior for backward compatibility. For anything you build yourself, use a user-defined network instead.
+
+## User-defined bridge networks
+
+A network that you create is also a bridge network, but Docker runs a small DNS server for it. Every container on the network can look up every other container by its name.
+
+Create a network and look at it:
 
 ```bash
-docker network create --driver bridge --subnet 172.18.0.0/16 --gateway 172.18.0.1 my_custom_network
+docker network create appnet
+docker network inspect appnet
 ```
 
-### Connecting Containers to Networks
+```text
+2fc2d5d7ee431d4e67dde3df8bf4f765cc954fefb63d52b6bbeda6041eb574e9
+[
+    {
+        "Name": "appnet",
+        "Driver": "bridge",
+        ...
+            "Config": [
+                {
+                    "Subnet": "172.18.0.0/16",
+                    "Gateway": "172.18.0.1"
+                }
+            ]
+        ...
+        "Containers": {},
+        ...
+```
 
-When running a container, you can specify which network it should connect to:
+Docker picked a free subnet for you. The `Containers` section is empty because nothing is connected yet.
+
+### Example: an app that reaches its database by name
+
+Start a PostgreSQL server on the network and name it `db`:
 
 ```bash
-docker run --network <network_name> <image>
+docker run -d --name db --network appnet -e POSTGRES_PASSWORD=secret postgres:19
 ```
 
-Example:
+Now start a second container on the same network that connects to the host name `db`. Here the `psql` client plays the role of the app:
 
 ```bash
-docker run --network my_custom_network --name container1 -d nginx
+docker run --rm --network appnet -e PGPASSWORD=secret postgres:19 \
+  psql -h db -U postgres -c "SELECT current_database(), inet_server_addr();"
 ```
 
-You can also connect a running container to a network:
+```text
+ current_database | inet_server_addr
+------------------+------------------
+ postgres         | 172.18.0.2
+(1 row)
+```
+
+The app used the name `db`, and Docker's DNS server turned it into the address `172.18.0.2`. Your own application works the same way: put `db` as the database host in its settings, and it keeps working even when the database container gets a new IP address. The database does not need `-p`, because the app reaches it inside the network. Nothing outside the host can reach it.
+
+### Connecting and disconnecting
+
+A container can be on more than one network. Connect a running container with `docker network connect`:
 
 ```bash
-docker network connect <network_name> <container_name>
+docker run -d --name web nginx:1.30-alpine
+docker network connect appnet web
+docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{$v.IPAddress}}{{println}}{{end}}' web
 ```
 
-### Disconnecting Containers from Networks
+```text
+appnet 172.18.0.3
+bridge 172.17.0.2
+```
 
-To disconnect a container from a network:
+The container now has one address on each network, and other containers on `appnet` can reach it as `web`. `docker network disconnect appnet web` removes it from the network again.
+
+`docker network rm appnet` removes a network, but only after you remove or disconnect its containers. `docker network prune` removes all networks that no container uses.
+
+## Publishing ports
+
+Containers on a bridge network are not reachable from outside the host. To open a port, publish it with `-p HOST_PORT:CONTAINER_PORT` (you saw this in the containers chapter). `docker port` shows what a container publishes:
 
 ```bash
-docker network disconnect <network_name> <container_name>
+docker run -d --name site -p 8080:80 nginx:1.30-alpine
+docker port site
 ```
 
-### Removing Networks
+```text
+80/tcp -> 0.0.0.0:8080
+80/tcp -> [::]:8080
+```
 
-To remove a network:
+`0.0.0.0` and `[::]` mean every network interface of the host, so other machines on your network can open port 8080 too. For a database or an admin page that only you need, bind the port to `127.0.0.1`:
 
 ```bash
-docker network rm <network_name>
+docker run -d --name web-local -p 127.0.0.1:8081:80 nginx:1.30-alpine
+docker port web-local
 ```
 
-## Deep Dive into Network Drivers
+```text
+80/tcp -> 127.0.0.1:8081
+```
 
-### Bridge Networks
+>{notice} On Linux, published ports skip firewalls such as `ufw`, because Docker writes its own firewall rules. A port published on `0.0.0.0` is open to the network even if `ufw` blocks it. Bind to `127.0.0.1` when the port does not need to be public. The [packet filtering and firewalls](https://docs.docker.com/engine/network/packet-filtering-firewalls/) page has the details.
 
-Bridge networks are the most commonly used network type in Docker. They are suitable for containers running on the same Docker daemon host.
+## The host and none drivers
 
-Key points about bridge networks:
-
-- Each container connected to a bridge network is allocated a unique IP address.
-- Containers on the same bridge network can communicate with each other using IP addresses.
-- The default bridge network has some limitations, so it's often better to create custom bridge networks.
-
-Example of creating and using a custom bridge network:
+With `--network host`, the container shares the host's network. A server on port 80 in the container is on port 80 of the host, with no `-p` needed. Docker ignores `-p` in this mode and warns you:
 
 ```bash
-docker network create my_bridge
-docker run --network my_bridge --name container1 -d nginx
-docker run --network my_bridge --name container2 -d nginx
+docker run -d --name web-host --network host -p 8080:80 nginx:1.30-alpine
 ```
 
-Now `container1` and `container2` can communicate with each other using their container names as hostnames.
+```text
+WARNING: Published ports are discarded when using host network mode
+1900dab6299b102cb7c040c4e7db0335dc3ffc626b59990a3f8cc927851f2066
+```
 
-### Host Networks
+Use host networking when a program needs many ports or the best network speed, and you accept that it has no network isolation. It works on Linux. Docker Desktop supports it from version 4.34: sign in to Docker Desktop, then turn on **Settings > Resources > Network > Enable host networking**.
 
-Host networking adds a container on the host's network stack. This offers the best networking performance but sacrifices network isolation.
-
-Example:
+With `--network none`, the container has only a loopback interface. Use it for jobs that must not touch the network:
 
 ```bash
-docker run --network host -d nginx
+docker run --rm --network none busybox:1.37 ip addr
 ```
 
-In this case, if the container exposes port 80, it will be accessible on port 80 of the host machine directly.
+```text
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+    ...
+```
 
-### Overlay Networks
+## Overlay networks
 
-Overlay networks are used in Docker Swarm mode to enable communication between containers across multiple Docker daemon hosts.
+An overlay network connects containers that run on different Docker hosts, as if they were on one network. It needs Docker Swarm mode: on a normal host, `docker network create --driver overlay` fails with `This node is not a swarm manager`. The Docker Swarm chapter sets up a swarm and uses overlay networks.
 
-To create an overlay network:
+## Macvlan networks
+
+A macvlan network gives each container its own MAC address and an IP address on your physical network, so it looks like a separate machine on the LAN. Some older applications and network tools need this. You tell Docker which host interface to use with `parent`, and the subnet and gateway of your real network:
 
 ```bash
-docker network create --driver overlay my_overlay
+docker network create -d macvlan --subnet 192.0.2.0/24 --gateway 192.0.2.1 -o parent=eth0 lan
+docker run --rm --network lan --ip 192.0.2.50 busybox:1.37 ip -4 addr show eth0
 ```
 
-Then, when creating a service in swarm mode, you can attach it to this network:
+```text
+39: eth0@if2: <BROADCAST,MULTICAST,UP,LOWER_UP,M-DOWN> mtu 1500 qdisc noqueue
+    inet 192.0.2.50/24 brd 192.0.2.255 scope global eth0
+```
+
+ Macvlan only works on Linux hosts, and many Wi-Fi drivers and cloud networks block it. Most applications do not need it.
+
+## Troubleshooting with a throwaway container
+
+When one container cannot reach another, start a temporary container on the same network and test from there. The app image often lacks network tools, and a throwaway container leaves nothing behind thanks to `--rm`.
+
+The small `busybox` image has `nslookup` and `wget`. First check that the name resolves:
 
 ```bash
-docker service create --network my_overlay --name my_service nginx
+docker run --rm --network appnet busybox:1.37 nslookup db
 ```
 
-### MacVLAN Networks
+```text
+Server:		127.0.0.11
+Address:	127.0.0.11:53
 
-MacVLAN networks allow you to assign a MAC address to a container, making it appear as a physical device on your network.
+Non-authoritative answer:
+Name:	db
+Address: 172.18.0.2
+```
 
-Example:
+`127.0.0.11` is Docker's DNS server for the network. If you get `bad address` instead, the name is wrong or the two containers are not on the same network:
 
 ```bash
-docker network create -d macvlan \
-  --subnet=192.168.0.0/24 \
-  --gateway=192.168.0.1 \
-  -o parent=eth0 my_macvlan_net
+docker run --rm --network appnet busybox:1.37 wget -qO- -T 3 http://api:8000
 ```
 
-Then run a container on this network:
+```text
+wget: bad address 'api:8000'
+```
+
+For harder problems, the [nicolaka/netshoot](https://github.com/nicolaka/netshoot) image includes `curl`, `dig`, `nc`, `ss`, `tcpdump` and many other tools. Check that a port is open:
 
 ```bash
-docker run --network my_macvlan_net -d nginx
+docker run --rm --network appnet nicolaka/netshoot nc -zv db 5432
 ```
 
-## Network Troubleshooting
-
-1. **Container-to-Container Communication**: 
-   Use the `docker exec` command to get into a container and use tools like `ping`, `curl`, or `wget` to test connectivity.
-
-2. **Network Inspection**: 
-   Use `docker network inspect` to view detailed information about a network.
-
-3. **Port Mapping**: 
-   Use `docker port <container>` to see the port mappings for a container.
-
-4. **DNS Issues**: 
-   Check the `/etc/resolv.conf` file inside the container to verify DNS settings.
-
-5. **Network Namespace**: 
-   For advanced troubleshooting, you can enter the network namespace of a container:
-   ```bash
-   pid=$(docker inspect -f '{{.State.Pid}}' <container_name>)
-   nsenter -t $pid -n ip addr
-   ```
-
-## Best Practices
-
-1. Use custom bridge networks instead of the default bridge network for better isolation and built-in DNS resolution.
-2. Use overlay networks for multi-host communication in swarm mode.
-3. Use host networking sparingly and only when high performance is required.
-4. Be cautious with exposing ports, only expose what's necessary.
-5. Use Docker Compose for managing multi-container applications and their networks.
-
-## Advanced Topics
-
-### Network Encryption
-
-For overlay networks, you can enable encryption to secure container-to-container traffic:
-
-```bash
-docker network create --opt encrypted --driver overlay my_secure_network
+```text
+Connection to db (172.18.0.2) 5432 port [tcp/postgresql] succeeded!
 ```
 
-### Network Plugins
+With `--network container:db`, the tool container joins the network of the `db` container. `ss -tln` then shows the ports the database really listens on. A server that listens only on `127.0.0.1` inside its container cannot be reached from other containers. Configure it to listen on `0.0.0.0`.
 
-Docker supports third-party network plugins. Popular options include Weave Net, Calico, and Flannel. These can provide additional features like advanced routing, network policies, and encryption.
+## Summary
 
-### Service Discovery
+- Create a user-defined network for your containers. They find each other by name through Docker's DNS.
+- Publish only the ports that must be reachable from outside, and bind them to `127.0.0.1` when they are only for you.
+- `host` removes network isolation, `none` removes the network. Overlay is for Swarm, macvlan for containers that must appear on the LAN.
+- To debug, run a throwaway `busybox` or `netshoot` container on the same network.
 
-Docker provides built-in service discovery for containers on the same network. Containers can reach each other using container names as hostnames. In swarm mode, there's also built-in load balancing for services.
-
-## Conclusion
-
-Networking is a critical component of Docker that enables complex, distributed applications. By understanding and effectively using Docker's networking capabilities, you can create secure, efficient, and scalable containerized applications. Always consider your specific use case when choosing network drivers and configurations.
+The [networking overview](https://docs.docker.com/engine/network/) in the Docker docs covers every driver and option. In the next chapter you keep data safe when containers are removed.
