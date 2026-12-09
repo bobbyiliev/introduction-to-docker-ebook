@@ -83,7 +83,7 @@ Visit my blog at [bobbyiliev.com](https://bobbyiliev.com), follow me on X [@bobb
 - [Introduction to Git and GitHub](https://github.com/bobbyiliev/introduction-to-git-and-github-ebook)
 - [Introduction to SQL](https://github.com/bobbyiliev/introduction-to-sql)
 - [Introduction to Kubernetes](https://github.com/bobbyiliev/introduction-to-kubernetes-ebook)
-- [Laravel tips and tricks](https://github.com/bobbyiliev/laravel-tips-and-tricks-ebook)
+- [Introduction to Laravel Go](https://github.com/bobbyiliev/introduction-to-laravel-go-ebook)
 
 ## Contributing
 
