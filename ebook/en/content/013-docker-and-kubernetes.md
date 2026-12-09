@@ -226,6 +226,7 @@ Deleted nodes: ["demo-control-plane"]
 
 ## Where to go next
 
+- **Introduction to Kubernetes** is a free, open-source eBook that starts where this chapter ends. It uses kind too, and walks through Deployments, Services, storage, health checks, scaling, Helm and more with one example app. Get it on [GitHub](https://github.com/bobbyiliev/introduction-to-kubernetes-ebook).
 - **Helm** is a package manager for Kubernetes. A Helm chart is a set of YAML templates with settings, so you can install an app such as a database with one `helm install` command. See [helm.sh](https://helm.sh/).
 - **Managed Kubernetes** runs the control plane for you: Amazon EKS, Google GKE, Azure AKS and DigitalOcean Kubernetes are common choices. You still deploy with the same YAML and `kubectl`.
 
