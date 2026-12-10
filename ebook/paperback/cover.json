@@ -1,0 +1,32 @@
+{
+  "front": "../cover/cover.html",
+  "accent": "#6172ff",
+  "front_replace": {
+    "OPEN-SOURCE EBOOK": "OPEN-SOURCE BOOK"
+  },
+  "spine": [
+    "Introduction to",
+    "Docker"
+  ],
+  "author": "Bobby Iliev",
+  "website": "bobbyiliev.com",
+  "headline": [
+    "Package your apps",
+    "in containers."
+  ],
+  "blurb": [
+    "This book teaches you how to package applications in containers, run them on your own computer and on servers, and use Docker in your daily work as a developer, system administrator or DevOps engineer.",
+    "You do not need any experience with containers. Every command in the book was run on Docker Engine 29 with Docker Compose v5, and the output you see is real."
+  ],
+  "learn": [
+    "Containers and images",
+    "Writing a Dockerfile",
+    "Networking and volumes",
+    "Docker Compose",
+    "Security and BuildKit",
+    "Troubleshooting",
+    "Docker in CI/CD",
+    "Kubernetes, Swarm and AI"
+  ],
+  "author_bio": "Bobby Iliev has worked as a Linux DevOps Engineer since 2014. A Linux lover and a supporter of open source, he shares what he learns at bobbyiliev.com."
+}
