@@ -203,7 +203,7 @@ To build for both Intel/AMD (`amd64`) and Arm (`arm64`) machines, add QEMU emula
           platforms: linux/amd64,linux/arm64
 ```
 
-Emulation is slow for large builds. GitHub also offers Arm runners, which build the `arm64` image natively. The "Building Images with BuildKit and Buildx" chapter explains multi-platform builds and how to try them locally with `docker buildx build --platform linux/amd64,linux/arm64`.
+Emulation is slow for large builds. GitHub also offers Arm runners, which build the `arm64` image natively. Another option is a remote build service such as [Depot](https://depot.dev/docs/container-builds/overview), which builds each platform on a machine of that type and gives you one multi-platform image. The "Building Images with BuildKit and Buildx" chapter explains multi-platform builds and how to try them locally with `docker buildx build --platform linux/amd64,linux/arm64`.
 
 ## Other CI systems
 
